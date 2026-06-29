@@ -1,0 +1,16 @@
+### BadWallet API - Fichier de test REST Client (VS Code)
+
+@walletHost = http://localhost:8080
+@paymentHost = http://localhost:8081
+
+# ==========================================
+# FEATURE: wallet-seeder
+# ==========================================
+
+### 1.1 Seeder la base de données (Async) - 10 wallets, 100 events
+POST {{walletHost}}/api/wallets/seed?numWallets=10&eventsPerWallet=100
+Content-Type: application/json
+
+### 1.1b Seed personnalisé - 5 wallets, 50 events
+POST {{walletHost}}/api/wallets/seed?numWallets=5&eventsPerWallet=50
+Content-Type: application/json
