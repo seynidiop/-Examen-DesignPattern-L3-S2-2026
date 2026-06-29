@@ -14,6 +14,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.badwallet.api.dto.TransactionDto;
+import com.badwallet.api.entity.Wallet;
+import com.badwallet.api.entity.WalletEvent;
+import com.badwallet.api.exception.WalletNotFoundException; // Ton exception personnalisée
+import com.badwallet.api.repository.WalletEventRepository;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 
 import java.math.BigDecimal;
@@ -27,6 +36,8 @@ import java.util.concurrent.CompletableFuture;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+
+
 public class WalletServiceImpl implements WalletService {
 
     private final WalletRepository walletRepository;
@@ -228,5 +239,50 @@ public class WalletServiceImpl implements WalletService {
                 .createdAt(wallet.getCreatedAt())
                 .updatedAt(wallet.getUpdatedAt())
                 .build());
+    }
+
+        @Override
+@Transactional
+public TransactionDto.Response deposit(Long walletId, TransactionDto.Request request) {
+    // 1. Récupérer le portefeuille ou lever une exception
+    Wallet wallet = walletRepository.findById(walletId)
+            .orElseThrow(() -> new WalletNotFoundException("Portefeuille introuvable avec l'ID: " + walletId));
+
+    BigDecimal balanceBefore = wallet.getBalance();
+    BigDecimal depositAmount = request.getAmount();
+    BigDecimal balanceAfter = balanceBefore.add(depositAmount);
+
+    // 2. Mettre à jour le solde du portefeuille
+    wallet.setBalance(balanceAfter);
+    walletRepository.save(wallet);
+
+    // 3. Générer la référence unique et enregistrer l'événement (Event Sourcing)
+    String reference = "EVT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    
+    WalletEvent event = WalletEvent.builder()
+            .wallet(wallet)
+            .eventType(WalletEvent.EventType.DEPOSIT) // Ajuste selon ton Enum
+            .amount(depositAmount)
+            .balanceBefore(balanceBefore)
+            .balanceAfter(balanceAfter)
+            .description(request.getDescription() != null ? request.getDescription() : "Dépôt sur le compte")
+            .reference(reference)
+            .createdAt(LocalDateTime.now())
+            .build();
+
+    walletEventRepository.save(event);
+
+    // 4. Retourner le DTO de réponse
+    return TransactionDto.Response.builder()
+            .reference(reference)
+            .walletId(wallet.getId())
+            .phoneNumber(wallet.getPhoneNumber())
+            .type("DEPOSIT")
+            .amount(depositAmount)
+            .balanceBefore(balanceBefore)
+            .balanceAfter(balanceAfter)
+            .description(event.getDescription())
+            .timestamp(event.getCreatedAt())
+            .build();
     }
 }

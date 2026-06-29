@@ -14,3 +14,48 @@ Content-Type: application/json
 ### 1.1b Seed personnalisé - 5 wallets, 50 events
 POST {{walletHost}}/api/wallets/seed?numWallets=5&eventsPerWallet=50
 Content-Type: application/json
+
+
+POST http://localhost:8080/api/wallets/1/deposit
+Content-Type: application/json
+
+{
+    "amount": 25000.00,
+    "description": "Dépôt initial via agence Relay"
+}
+### =================================================================
+### ENDPOINT 1 : Seeder la base de données (Asynchrone)
+### =================================================================
+POST http://localhost:8080/api/wallets/seed?numWallets=15&eventsPerWallet=50
+Accept: application/json
+
+### C'est l'appel de base. Il doit retourner immédiatement un HTTP 202[cite: 15, 31, 74].
+
+
+### =================================================================
+### ENDPOINT 2 : Création individuelle d'un portefeuille
+### =================================================================
+POST http://localhost:8080/api/wallets
+Content-Type: application/json
+Accept: application/json
+
+{
+    "phoneNumber": "+221773456789",
+    "email": "user.test@domain.sn",
+    "initialBalance": 15000.50,
+    "code": "WLT-9999999",
+    "currency": "XOF"
+}
+
+
+### =================================================================
+### ENDPOINT 3 : Récupération paginée et triée des portefeuilles
+### =================================================================
+
+### A. Liste par défaut (Première page, 10 éléments)
+GET http://localhost:8080/api/wallets
+Accept: application/json
+
+### B. Liste personnalisée (Page 0, taille 5, triée par solde décroissant)
+GET http://localhost:8080/api/wallets?page=0&size=5&sort=balance,desc
+Accept: application/json

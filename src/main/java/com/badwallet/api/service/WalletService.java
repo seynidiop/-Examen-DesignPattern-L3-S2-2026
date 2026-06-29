@@ -4,6 +4,7 @@ import com.badwallet.api.dto.WalletDto;
 
 import java.util.concurrent.CompletableFuture;
 import com.badwallet.api.dto.WalletDto;
+import com.badwallet.api.dto.TransactionDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -26,4 +27,5 @@ public interface WalletService {
      */
     WalletDto.Response createWallet(WalletDto.CreateRequest request);
     Page<WalletDto.Response> getAllWallets(Pageable pageable);
+    TransactionDto.Response deposit(Long walletId, TransactionDto.Request request);
 }

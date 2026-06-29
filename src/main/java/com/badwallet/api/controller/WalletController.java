@@ -1,7 +1,10 @@
 package com.badwallet.api.controller;
 
+import com.badwallet.api.dto.TransactionDto;
 import com.badwallet.api.dto.WalletDto;
 import com.badwallet.api.service.WalletService;
+
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -78,24 +81,36 @@ public class WalletController {
                         data
                 ));
     }
-    @GetMapping
-public ResponseEntity<WalletDto.ApiResponse<Map<String, Object>>> getAllWallets(
-        @PageableDefault(page = 0, size = 10, sort = "id") Pageable pageable) {
-    
-    Page<WalletDto.Response> walletsPage = walletService.getAllWallets(pageable);
-    
-    // Structure de données regroupant le contenu et les métadonnées de pagination
-    Map<String, Object> pageData = new HashMap<>();
-    pageData.put("wallets", walletsPage.getContent());
-    pageData.put("pagination", Map.of(
-        "currentPage", walletsPage.getNumber(),
-        "totalItems", walletsPage.getTotalElements(),
-        "totalPages", walletsPage.getTotalPages(),
-        "pageSize", walletsPage.getSize()
-    ));
-    
-    return ResponseEntity.ok(
-        WalletDto.ApiResponse.success("Liste des portefeuilles récupérée avec succès", pageData)
-    );
-}
+        @GetMapping
+        public ResponseEntity<WalletDto.ApiResponse<Map<String, Object>>> getAllWallets(
+                @PageableDefault(page = 0, size = 10, sort = "id") Pageable pageable) {
+        
+        Page<WalletDto.Response> walletsPage = walletService.getAllWallets(pageable);
+        
+        // Structure de données regroupant le contenu et les métadonnées de pagination
+        Map<String, Object> pageData = new HashMap<>();
+        pageData.put("wallets", walletsPage.getContent());
+        pageData.put("pagination", Map.of(
+                "currentPage", walletsPage.getNumber(),
+                "totalItems", walletsPage.getTotalElements(),
+                "totalPages", walletsPage.getTotalPages(),
+                "pageSize", walletsPage.getSize()
+        ));
+        
+        return ResponseEntity.ok(
+                WalletDto.ApiResponse.success("Liste des portefeuilles récupérée avec succès", pageData)
+        );
+        }
+
+        @PostMapping("/{id}/deposit")
+        public ResponseEntity<WalletDto.ApiResponse<TransactionDto.Response>> deposit(
+                @PathVariable Long id,
+                @Valid @RequestBody TransactionDto.Request request) {
+        
+        TransactionDto.Response transactionResponse = walletService.deposit(id, request);
+        
+        return ResponseEntity.ok(
+                WalletDto.ApiResponse.success("Dépôt effectué avec succès", transactionResponse)
+        );
+        }
 }
