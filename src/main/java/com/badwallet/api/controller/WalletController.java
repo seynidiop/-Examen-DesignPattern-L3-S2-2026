@@ -6,6 +6,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import java.util.HashMap;
+import java.util.Map;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -73,4 +78,24 @@ public class WalletController {
                         data
                 ));
     }
+    @GetMapping
+public ResponseEntity<WalletDto.ApiResponse<Map<String, Object>>> getAllWallets(
+        @PageableDefault(page = 0, size = 10, sort = "id") Pageable pageable) {
+    
+    Page<WalletDto.Response> walletsPage = walletService.getAllWallets(pageable);
+    
+    // Structure de données regroupant le contenu et les métadonnées de pagination
+    Map<String, Object> pageData = new HashMap<>();
+    pageData.put("wallets", walletsPage.getContent());
+    pageData.put("pagination", Map.of(
+        "currentPage", walletsPage.getNumber(),
+        "totalItems", walletsPage.getTotalElements(),
+        "totalPages", walletsPage.getTotalPages(),
+        "pageSize", walletsPage.getSize()
+    ));
+    
+    return ResponseEntity.ok(
+        WalletDto.ApiResponse.success("Liste des portefeuilles récupérée avec succès", pageData)
+    );
+}
 }
