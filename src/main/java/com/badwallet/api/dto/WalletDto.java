@@ -1,5 +1,6 @@
 package com.badwallet.api.dto;
 
+import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -29,10 +30,23 @@ public class WalletDto {
     @AllArgsConstructor
     @Builder
     public static class CreateRequest {
+
+        @NotBlank(message = "Le numéro de téléphone est obligatoire")
+        @Pattern(regexp = "^\\+?[0-9]{8,15}$", message = "Numéro de téléphone invalide")
         private String phoneNumber;
+
+        @Email(message = "Format d'email invalide")
         private String email;
+
+        @NotNull(message = "Le solde initial est obligatoire")
+        @DecimalMin(value = "0.0", inclusive = true, message = "Le solde initial ne peut pas être négatif")
         private BigDecimal initialBalance;
+
+        @NotBlank(message = "Le code du portefeuille est obligatoire")
         private String code;
+
+        @NotBlank(message = "La devise est obligatoire")
+        @Size(min = 3, max = 3, message = "La devise doit être un code ISO 3 lettres (ex: XOF)")
         private String currency;
     }
 

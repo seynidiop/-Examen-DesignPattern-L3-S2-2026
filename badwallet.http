@@ -5,6 +5,7 @@
 
 # ==========================================
 # FEATURE: wallet-seeder
+# POST /api/wallets/seed
 # ==========================================
 
 ### 1.1 Seeder la base de données (Async) - 10 wallets, 100 events
@@ -14,3 +15,57 @@ Content-Type: application/json
 ### 1.1b Seed personnalisé - 5 wallets, 50 events
 POST {{walletHost}}/api/wallets/seed?numWallets=5&eventsPerWallet=50
 Content-Type: application/json
+
+
+# ==========================================
+# FEATURE: wallet-creation
+# POST /api/wallets
+# ==========================================
+
+### 1.2 Créer un nouveau portefeuille
+POST {{walletHost}}/api/wallets
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221779998877",
+  "email": "testclient@gmail.com",
+  "initialBalance": 25000,
+  "code": "WLT-TEST001",
+  "currency": "XOF"
+}
+
+### 1.2b Créer un deuxième portefeuille
+POST {{walletHost}}/api/wallets
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221771234567",
+  "email": "client2@gmail.com",
+  "initialBalance": 50000,
+  "code": "WLT-TEST002",
+  "currency": "XOF"
+}
+
+### 1.2c Test validation - numéro invalide (attendu: 400)
+POST {{walletHost}}/api/wallets
+Content-Type: application/json
+
+{
+  "phoneNumber": "abc",
+  "email": "invalid-email",
+  "initialBalance": -100,
+  "code": "",
+  "currency": "TROP_LONG"
+}
+
+### 1.2d Test doublon - même numéro (attendu: 409 Conflict)
+POST {{walletHost}}/api/wallets
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221779998877",
+  "email": "autre@gmail.com",
+  "initialBalance": 1000,
+  "code": "WLT-TEST003",
+  "currency": "XOF"
+}

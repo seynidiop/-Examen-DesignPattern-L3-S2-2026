@@ -3,6 +3,7 @@ package com.badwallet.api.service.impl;
 import com.badwallet.api.dto.WalletDto;
 import com.badwallet.api.entity.Wallet;
 import com.badwallet.api.entity.WalletEvent;
+import com.badwallet.api.exception.WalletAlreadyExistsException;
 import com.badwallet.api.repository.WalletEventRepository;
 import com.badwallet.api.repository.WalletRepository;
 import com.badwallet.api.service.WalletService;
@@ -29,9 +30,6 @@ public class WalletServiceImpl implements WalletService {
     private final WalletEventRepository walletEventRepository;
 
     private static final String[] CURRENCIES = {"XOF", "EUR", "USD"};
-    private static final String[] SENEGAL_PREFIXES = {
-            "+221770000", "+221780000", "+221760000", "+221750000", "+221790000"
-    };
     private static final WalletEvent.EventType[] EVENT_TYPES = {
             WalletEvent.EventType.DEPOSIT,
             WalletEvent.EventType.WITHDRAWAL,
@@ -40,6 +38,10 @@ public class WalletServiceImpl implements WalletService {
             WalletEvent.EventType.PAYMENT
     };
 
+    // ============================================================
+    // FEATURE: wallet-seeder
+    // POST /api/wallets/seed
+    // ============================================================
     @Override
     @Async
     @Transactional
@@ -50,13 +52,10 @@ public class WalletServiceImpl implements WalletService {
         Random random = new Random();
         int walletsCreated = 0;
 
-        List<Wallet> wallets = new ArrayList<>();
-
         for (int i = 1; i <= numWallets; i++) {
-            String phoneNumber = generatePhoneNumber(i);
+            String phoneNumber = String.format("+22177%07d", i);
             String code = String.format("WLT-%07d", i);
 
-            // Éviter les doublons si déjà seedé
             if (walletRepository.existsByPhoneNumber(phoneNumber) || walletRepository.existsByCode(code)) {
                 log.warn("⚠️ Portefeuille {} déjà existant, on saute.", code);
                 continue;
@@ -75,40 +74,94 @@ public class WalletServiceImpl implements WalletService {
             wallet = walletRepository.save(wallet);
             walletsCreated++;
 
-            // Générer les événements
             List<WalletEvent> events = generateEvents(wallet, eventsPerWallet, random, initialBalance);
             walletEventRepository.saveAll(events);
 
-            wallets.add(wallet);
-
-            if (i % 10 == 0) {
-                log.info("✅ {} portefeuilles seedés...", i);
-            }
+            if (i % 10 == 0) log.info("✅ {} portefeuilles seedés...", i);
         }
 
-        log.info("🎉 Seeding terminé: {} portefeuilles créés avec {} événements chacun", walletsCreated, eventsPerWallet);
+        log.info("🎉 Seeding terminé: {} portefeuilles créés", walletsCreated);
 
-        WalletDto.SeedResponse response = WalletDto.SeedResponse.builder()
+        return CompletableFuture.completedFuture(WalletDto.SeedResponse.builder()
                 .status("SUCCESS")
-                .message(String.format("%d portefeuilles créés avec %d événements chacun", walletsCreated, eventsPerWallet))
+                .message(walletsCreated + " portefeuilles créés avec " + eventsPerWallet + " événements chacun")
                 .walletsCreated(walletsCreated)
                 .eventsPerWallet(eventsPerWallet)
                 .startedAt(startedAt)
+                .build());
+    }
+
+    // ============================================================
+    // FEATURE: wallet-creation
+    // POST /api/wallets
+    // ============================================================
+    @Override
+    @Transactional
+    public WalletDto.Response createWallet(WalletDto.CreateRequest request) {
+        log.info("💳 Création d'un portefeuille pour: {}", request.getPhoneNumber());
+
+        // Vérification d'unicité du numéro de téléphone
+        if (walletRepository.existsByPhoneNumber(request.getPhoneNumber())) {
+            throw new WalletAlreadyExistsException(
+                    "Un portefeuille existe déjà avec le numéro: " + request.getPhoneNumber()
+            );
+        }
+
+        // Vérification d'unicité du code
+        if (walletRepository.existsByCode(request.getCode())) {
+            throw new WalletAlreadyExistsException(
+                    "Un portefeuille existe déjà avec le code: " + request.getCode()
+            );
+        }
+
+        // Construction et persistance du portefeuille
+        Wallet wallet = Wallet.builder()
+                .phoneNumber(request.getPhoneNumber())
+                .email(request.getEmail())
+                .balance(request.getInitialBalance())
+                .code(request.getCode())
+                .currency(request.getCurrency().toUpperCase())
                 .build();
 
-        return CompletableFuture.completedFuture(response);
+        wallet = walletRepository.save(wallet);
+
+        // Enregistrement de l'événement de création (dépôt initial)
+        if (request.getInitialBalance().compareTo(BigDecimal.ZERO) > 0) {
+            WalletEvent event = WalletEvent.builder()
+                    .wallet(wallet)
+                    .eventType(WalletEvent.EventType.DEPOSIT)
+                    .amount(request.getInitialBalance())
+                    .balanceBefore(BigDecimal.ZERO)
+                    .balanceAfter(request.getInitialBalance())
+                    .description("Dépôt initial à la création du portefeuille")
+                    .reference("EVT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
+                    .build();
+
+            walletEventRepository.save(event);
+        }
+
+        log.info("✅ Portefeuille créé avec succès: {} ({})", wallet.getCode(), wallet.getPhoneNumber());
+
+        return toResponse(wallet);
     }
 
-    /**
-     * Génère un numéro de téléphone sénégalais unique basé sur l'index
-     */
-    private String generatePhoneNumber(int index) {
-        return String.format("+22177%07d", index);
+    // ============================================================
+    // MÉTHODES UTILITAIRES PRIVÉES
+    // ============================================================
+
+    private WalletDto.Response toResponse(Wallet wallet) {
+        return WalletDto.Response.builder()
+                .id(wallet.getId())
+                .phoneNumber(wallet.getPhoneNumber())
+                .email(wallet.getEmail())
+                .balance(wallet.getBalance())
+                .code(wallet.getCode())
+                .currency(wallet.getCurrency())
+                .createdAt(wallet.getCreatedAt())
+                .updatedAt(wallet.getUpdatedAt())
+                .build();
     }
 
-    /**
-     * Génère une liste d'événements aléatoires pour un portefeuille
-     */
     private List<WalletEvent> generateEvents(Wallet wallet, int count, Random random, BigDecimal currentBalance) {
         List<WalletEvent> events = new ArrayList<>();
         BigDecimal balance = currentBalance;
@@ -116,18 +169,13 @@ public class WalletServiceImpl implements WalletService {
         for (int j = 0; j < count; j++) {
             WalletEvent.EventType eventType = EVENT_TYPES[random.nextInt(EVENT_TYPES.length)];
             BigDecimal amount = BigDecimal.valueOf(500 + random.nextInt(49501));
-
             BigDecimal balanceBefore = balance;
             BigDecimal balanceAfter;
 
-            // Calculer le solde après selon le type d'événement
             switch (eventType) {
                 case DEPOSIT, TRANSFER_RECEIVED -> balanceAfter = balance.add(amount);
                 case WITHDRAWAL, TRANSFER_SENT, PAYMENT -> {
-                    // S'assurer qu'on ne descend pas en dessous de 0
-                    if (balance.compareTo(amount) < 0) {
-                        amount = balance.divide(BigDecimal.valueOf(2));
-                    }
+                    if (balance.compareTo(amount) < 0) amount = balance.divide(BigDecimal.valueOf(2));
                     balanceAfter = balance.subtract(amount);
                 }
                 default -> balanceAfter = balance;
@@ -135,7 +183,7 @@ public class WalletServiceImpl implements WalletService {
 
             balance = balanceAfter;
 
-            WalletEvent event = WalletEvent.builder()
+            events.add(WalletEvent.builder()
                     .wallet(wallet)
                     .eventType(eventType)
                     .amount(amount)
@@ -143,21 +191,15 @@ public class WalletServiceImpl implements WalletService {
                     .balanceAfter(balanceAfter)
                     .description(generateDescription(eventType))
                     .reference("EVT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                    .build();
-
-            events.add(event);
+                    .build());
         }
 
-        // Mettre à jour le solde du wallet avec le dernier solde calculé
         wallet.setBalance(balance);
         walletRepository.save(wallet);
 
         return events;
     }
 
-    /**
-     * Génère une description lisible selon le type d'événement
-     */
     private String generateDescription(WalletEvent.EventType eventType) {
         return switch (eventType) {
             case DEPOSIT -> "Dépôt via carte bancaire";
