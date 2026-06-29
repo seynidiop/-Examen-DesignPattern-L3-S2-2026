@@ -113,4 +113,15 @@ public class WalletController {
                 WalletDto.ApiResponse.success("Dépôt effectué avec succès", transactionResponse)
         );
         }
+        @PostMapping("/withdraw")
+        public ResponseEntity<WalletDto.ApiResponse<TransactionDto.Response>> withdraw(
+                @RequestParam Long walletId,
+                @Valid @RequestBody TransactionDto.Request request) {
+        
+        TransactionDto.Response transactionResponse = walletService.withdraw(walletId, request);
+        
+        return ResponseEntity.ok(
+                WalletDto.ApiResponse.success("Retrait effectué avec succès", transactionResponse)
+        );
+        }
 }

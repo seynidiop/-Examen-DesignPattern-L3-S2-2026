@@ -3,6 +3,7 @@ package com.badwallet.api.service.impl;
 import com.badwallet.api.dto.WalletDto;
 import com.badwallet.api.entity.Wallet;
 import com.badwallet.api.entity.WalletEvent;
+import com.badwallet.api.exception.InsufficientBalanceException;
 import com.badwallet.api.exception.WalletAlreadyExistsException;
 import com.badwallet.api.repository.WalletEventRepository;
 import com.badwallet.api.repository.WalletRepository;
@@ -284,5 +285,52 @@ public TransactionDto.Response deposit(Long walletId, TransactionDto.Request req
             .description(event.getDescription())
             .timestamp(event.getCreatedAt())
             .build();
+    }
+    @Override
+    @Transactional
+    public TransactionDto.Response withdraw(Long walletId, TransactionDto.Request request) {
+        // 1. Récupérer le portefeuille
+        Wallet wallet = walletRepository.findById(walletId)
+                .orElseThrow(() -> new WalletNotFoundException("Portefeuille introuvable avec l'ID: " + walletId));
+
+        BigDecimal balanceBefore = wallet.getBalance();
+        BigDecimal withdrawAmount = request.getAmount();
+
+        // 2. Règle métier : Vérification du solde suffisant
+        if (balanceBefore.compareTo(withdrawAmount) < 0) {
+            throw new InsufficientBalanceException("Solde insuffisant pour effectuer ce retrait. Solde actuel: " + balanceBefore + " XOF");
+        }
+        BigDecimal balanceAfter = balanceBefore.subtract(withdrawAmount);
+
+    // 3. Mettre à jour le portefeuille
+    wallet.setBalance(balanceAfter);
+    walletRepository.save(wallet);
+
+    // 4. Enregistrer l'événement de retrait (Event Sourcing)
+    String reference = "EVT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    
+    WalletEvent event = WalletEvent.builder()
+            .wallet(wallet)
+            .eventType(WalletEvent.EventType.WITHDRAWAL) // Ton Enum mis à jour
+            .amount(withdrawAmount)
+            .balanceBefore(balanceBefore)
+            .balanceAfter(balanceAfter)
+            .description(request.getDescription() != null ? request.getDescription() : "Retrait d'argent")
+            .reference(reference)
+            .createdAt(LocalDateTime.now())
+            .build();
+
+        walletEventRepository.save(event);
+        return TransactionDto.Response.builder()
+                .reference(reference)
+                .walletId(wallet.getId())
+                .phoneNumber(wallet.getPhoneNumber())
+                .type("WITHDRAWAL")
+                .amount(withdrawAmount)
+                .balanceBefore(balanceBefore)
+                .balanceAfter(balanceAfter)
+                .description(event.getDescription())
+                .timestamp(event.getCreatedAt())
+                .build();
     }
 }

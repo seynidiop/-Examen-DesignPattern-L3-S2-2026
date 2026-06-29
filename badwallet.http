@@ -59,3 +59,22 @@ Accept: application/json
 ### B. Liste personnalisée (Page 0, taille 5, triée par solde décroissant)
 GET http://localhost:8080/api/wallets?page=0&size=5&sort=balance,desc
 Accept: application/json
+
+### A. Effectuer un retrait valide (Ex: ID 1 avec des fonds suffisants)
+POST http://localhost:8080/api/wallets/withdraw?walletId=1
+Content-Type: application/json
+
+{
+    "amount": 5000.00,
+    "description": "Retrait distributeur automatique"
+}
+
+
+### B. Tenter un retrait excessif (Doit lever une erreur 400 ou 422 via InsufficientBalanceException)
+POST http://localhost:8080/api/wallets/withdraw?walletId=1
+Content-Type: application/json
+
+{
+    "amount": 99999999.00,
+    "description": "Retrait frauduleux ou excessif"
+}

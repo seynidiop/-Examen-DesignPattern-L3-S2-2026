@@ -28,4 +28,5 @@ public interface WalletService {
     WalletDto.Response createWallet(WalletDto.CreateRequest request);
     Page<WalletDto.Response> getAllWallets(Pageable pageable);
     TransactionDto.Response deposit(Long walletId, TransactionDto.Request request);
+    TransactionDto.Response withdraw(Long walletId, TransactionDto.Request request);
 }
